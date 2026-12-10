@@ -74,6 +74,60 @@ Most DMZ reviews obsess over inbound and leave egress at "blocked except what is
 One pattern from a telco estate that captures everything above: every individual DMZ design decision was defensible when I traced its change ticket -- domain join for patching, broad egress for the backup agent, management reachability for the vendor's remote support. The architecture that emerged from twelve reasonable decisions was a DMZ in name only, and no single ticket was the problem. A DMZ is a system property, and nobody owns system properties; that ownership gap is the real finding in nearly every review I write.
 
 **So the line I give clients: **a DMZ is not judged by how hard it is to get into, but by how boring it is to be already inside -- if your public web server can reach a domain controller, you have a lobby with a velvet rope.****
+## The dialectic: the strongest defense, stated honestly
+
+The strongest DMZ I have reviewed: every host in its own segment with a deny-by-default east-west policy, nothing domain-joined, credentials held in short-lived vault-issued leases rather than local accounts, management reachable only through a bastion that records keystrokes, egress restricted to named destinations per host with full logging, and a reverse proxy that terminates TLS and validates requests before origin contact.
+
+The bypass evolution, each rung from real engagements. Segmentation dies to the flow that was never drawn: the backup job, the monitoring agent, the SIEM collector -- every DMZ has three undocumented internal destinations, and those are the east-west rules that matter. Reverse proxy validation dies to the path it forwards: the origin that trusts `X-Forwarded-For` for an internal admin check, or the route the proxy passes through unvalidated because it looked like static content. Egress logging dies to the destination allowlist's staleness: the CDN, the update server, the mail relay -- every allowlist contains a destination an attacker can also reach, and callback over an allowed destination is the quietest channel in the design. Where the defense genuinely holds: against the commodity intrusion that scans, exploits, and moves mechanically.
+
+## End-to-end trace: one web shell, from upload to internal pivot
+
+Follow one artifact: a webshell upload on a DMZ web host, and its first ninety minutes.
+
+1. Entry. The attacker abuses a file-upload endpoint and lands an ASPX shell under the web root; the request looks like an image upload with a doubled extension. Transition: an application bug becomes server-side code execution.
+2. Discovery. The shell runs `whoami` (app pool identity, no privileges), then enumerates the local network: ARP cache, routing table, DNS suffix search list.
+3. Credential touch. The app pool's process reads its connection string from web.config -- a SQL credential scoped to one database, exactly as the vault design intended.
+4. East-west probe. The shell attempts SMB and WMI against two neighbors; the segment's east-west policy denies both, and the denials are logged but not alerted. Transition: the boundary works -- silently.
+5. The undrawn flow. The shell connects to the internal monitoring endpoint on its allowed port -- the flow the architecture permits for agent telemetry -- and posts collected credentials as a fake metric payload.
+6. Persistence. The attacker rewrites the shell to trigger only on a specific User-Agent and leaves.
+
+The audit lesson: the segment held at hops 3 and 4, and the breach happened at hop 5 through the one flow everyone trusted. Undocumented allowed flows are where DMZ architecture actually fails; the rulebase review must chase the flows, not the promises.
+
+## Actor tiers: the same segment, three opponents
+
+Script kiddie: lands the commodity shell, runs the standard enumeration toolkit with full command-line noise, attempts lateral movement in every direction at once, and trips every host-based control the segment has.
+
+Organized intrusion set: works the segment slowly -- one command per callback, enumeration via living-off-the-land binaries, credential use limited to the one scoped database account, and patience measured in weeks.
+
+Advanced actor: never needs a shell on the DMZ host at all. Nothing lands on the host; the logs that would show compromise are the ones written by the components doing the carrying.
+
+## Detection engineering artifact: Sigma for the undrawn flow
+
+The control that catches hop 5: alert on any DMZ host's outbound connection whose destination-port pairing does not match the host's documented agent behavior. In Sigma:
+
+```yaml
+title: DMZ Host Using Allowed Port With Non-Agent Fingerprint
+status: experimental
+logsource:
+category: network_connection
+product: firewall # egress flow logs for the DMZ segment
+detection:
+selection:
+src_zone: 'dmz_web'
+dst_port: 8443
+filter_agent:
+process_name: 'monitor-agent.exe' # from host telemetry join
+condition: selection and not filter_agent
+falsepositives:
+- admin troubleshooting sessions initiating manual agent runs
+level: high
+```
+
+False-positive budget, argued honestly: the join against host-side process telemetry is what makes the rule work -- without it, every manual administrative action on the allowed flow is a false positive, and the rule dies of noise in a week.
+
+## What I would hunt next
+
+Three surfaces this topic implies. The flow inventory reconciliation: I would diff every actual east-west and egress flow against the documented one and grade each undocumented flow by the credentials it could carry -- that diff is the architecture's real map. And the bastion's session broker: where its sessions live, who can create them, and what its own credentials can reach, because the bastion is the most privileged unexamined component in most designs. The perimeter is the visible promise; hunt the flows that keep it.
 
 ---
 
