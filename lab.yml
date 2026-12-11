@@ -1,0 +1,33 @@
+# DMZ peacetime-ledger drill -- offline, paper-first, ~30 minutes.
+# PURPOSE: audit the ledger of convenience connections and the flow
+# inventory on paper before any packet leaves a test vantage, per the
+# README's probe arithmetic (the real probe set is 24 TCP connects).
+#
+# SETUP:
+#   1. python v5-poc\dmz-architecture-review-poc.py   # ledger demo
+#   2. Build your fixtures from the config pull (no packets required):
+#        - for each DMZ host: domain membership, management-plane
+#          reachability, egress policy class, documented flows (design
+#          doc) vs actual flows (firewall rulebase + flow logs)
+#        - the actual-minus-documented diff is the undrawn-flow list,
+#          and every undrawn flow needs a named owner or a deletion
+#   3. Tabletop the one-web-shell exercise per host: with only the
+#      allowed flows, list what a web shell buys. Two columns in the
+#      report: correctly tiered host vs domain-joined host.
+#   4. Only then plan the live probe set (authorized estates): 8-port
+#      egress set x named internal targets, low rate, agreed in advance.
+#
+# EMBEDDED FIXTURE (host-posture.csv -- the shape step 2 produces):
+#
+# host,domain_joined,mgmt_reachable,egress,doc_flows,actual_flows
+# web01,true,true,broad,"10.0.10.5:8443|10.0.20.1:443","10.0.10.5:8443|10.0.20.1:443|10.0.10.5:445|10.0.10.53:53"
+# web02,false,true,allowlisted,"10.0.10.5:8443","10.0.10.5:8443|10.0.30.7:9090"
+#
+# DRILL CHECKLIST (pass = all four):
+#   [ ] every DMZ host's domain membership verified from a config pull
+#   [ ] management-plane reachability checked from the DMZ vantage class
+#   [ ] every allowed flow matched to a design document and a named owner
+#   [ ] one-web-shell purchase arithmetic written per host, two columns
+#
+# ROLLBACK: nothing to roll back -- fixtures only; the live probe set is
+# scheduled separately with the network owner.
