@@ -153,3 +153,14 @@ VERDICT: retire domain join and the 5 undrawn flows first; the
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
+
+## The senior layer
+
+### Where it breaks at scale
+Tiered-architecture review finds the classic errors; the senior surface is *residual connectivity* — the legacy flat link nobody documented, the management tunnel created for one project in 2019, the replication traffic that punches through tiers because a vendor demanded it. Architecture diagrams are aspirations; the senior review empirically diffs the diagram against the forwarding tables, and the diff is the finding.
+
+### The advanced variant
+Two disciplines past the diagram review: *failure-mode architecture* — what the design does when the WAF fails open, when the AV pair goes down, when the load balancer's health check marks a backend dead (each failure mode is a temporary trust decision, and attackers do not respect change windows) — and *asset-lifecycle pressure* — which DMZ hosts are EoL, which have no patch path, and what their exposure window is worth in adversary terms. The advanced review prices every residual link in attack-path currency: what does this link let a DMZ compromise become?
+
+### The hand-off
+The empirical validation method is `network-segmentation-review`; the EoL-exposure pricing pairs with `vulnerability-management-playbook`; the device hardening that backs the design is `cisco-ios-hardening`.
