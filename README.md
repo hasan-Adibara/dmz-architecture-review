@@ -51,7 +51,7 @@ One tier is not one trust level, and the review checks whether DMZ hosts can rea
 
 Every row is cheap to prove from one foothold and expensive to fix, which is why the review should happen before the attacker runs the same probes without a signed scope.
 
-## The operator decision path
+## Decision points
 
 The review forks three times, and each fork has a tempting wrong turn. Fork one: probe from a real DMZ foothold or from a network tap position? The tempting option is the tap or a SPAN port, because it needs no coordination with the application teams. Wrong turn, and a subtle one: a tap observes the flows that exist today, but the review's most valuable answers are about flows that do not exist yet -- whether the DMZ *could* reach a DC. Those are routing and ACL questions, and they need a vantage that originates traffic. The right move is a provisioned test VM in the DMZ, agreed in writing, torn down on a named handoff. Fork two: how wide is the egress probe set? The tempting option is the full top-1000 against internal ranges to "map everything." Wrong turn on two axes -- it is a scan event on any internal SOC's sensors, and the marginal findings beyond the lateral-movement set are noise the report cannot carry. The right move is the eight-port set against the specific internal targets that matter, at low rate, with flow-correlation agreed in advance. The third fork, proxy header testing on production versus staging, resolves by window: the narrow differential set runs on production in a maintenance slot with the application owner on the bridge, broad fuzzing waits for staging with a fidelity-gap note in the report.
 
@@ -59,7 +59,7 @@ The review forks three times, and each fork has a tempting wrong turn. Fork one:
 
 The numbers make the architecture argument better than the diagrams do. Purchase arithmetic: from a domain-joined DMZ host, one web shell buys a machine account (1 credential valid domain-wide), a DC map (2 to 4 addresses recovered inside a minute from cached LDAP/DNS activity), and -- where service accounts are visible -- an offline cracking surface whose size is the service-account password entropy, commonly 10^10 to 10^12 candidates for policy-compliant human choices, crackable in hours on a modest GPU rig. From a correctly tiered DMZ host the same web shell buys one host, one set of local credentials, and a logged deny burst that announces the compromise. That difference -- one host versus a domain foothold -- is the entire business case for the architecture work. Probe volume arithmetic: the egress set (8 ports) against 3 internal targets is 24 TCP connects, under 5 seconds of traffic at conservative pacing -- "probing the DMZ is risky" does not survive contact with that number. Ledger arithmetic from my last three reviews: median peacetime debit count per DMZ host was 6, 4, and 9; estates at 9 needed remediation programs, estates at 4 needed a sprint.
 
-## Opsec and cost accounting
+## Noise pricing
 
 The review is quiet by design, and the accounting is mostly about keeping it that way. The routing probes and egress sets: a handful of TCP connects from one vantage, indistinguishable from a misbehaving application, artifact cost near zero. The nltest and domain queries: visible in DC logs as ordinary machine-account activity from a host that does it every day anyway. The loud steps, ranked: the east-west inter-host probes (a connection fan-out inside the tier that a host-IPS could flag -- paced and whitelisted), any proxy header differentials on production (application-visible, windowed, owner on the bridge), and -- the step with the longest artifact life -- the test vantage itself, a VM in the DMZ that persists after the engagement unless a named handoff decommissions it. What I refuse: no rulebase changes, no proxy reconfiguration even "to test," no exploitation of the DMZ services -- every finding is provable with connectivity probes and one listener.
 
@@ -75,13 +75,13 @@ One pattern from a telco estate that captures everything above: every individual
 
 **So the line I give clients: a DMZ is not judged by how hard it is to get into, but by how boring it is to be already inside -- if your public web server can reach a domain controller, you have a lobby with a velvet rope.**
 
-## The dialectic: the strongest defense, stated honestly
+## Steel-manning the defense: the strongest defense, stated honestly
 
 The strongest DMZ I have reviewed: every host in its own segment with a deny-by-default east-west policy, nothing domain-joined, credentials held in short-lived vault-issued leases, management reachable only through a bastion that records keystrokes, egress restricted to named destinations per host with full logging, and a reverse proxy that terminates TLS and validates requests before origin contact.
 
 The bypass evolution, each rung from real engagements. Segmentation dies to the flow that was never drawn: the backup job, the monitoring agent -- every DMZ has three undocumented internal destinations, and those are the east-west rules that matter. Reverse proxy validation dies to the path it forwards: the origin that trusts `X-Forwarded-For` for an internal admin check. Egress logging dies to the destination allowlist's staleness: every allowlist contains a destination an attacker can also reach, and callback over an allowed destination is the quietest channel in the design. Where the defense genuinely holds: against the commodity intrusion that scans, exploits, and moves mechanically.
 
-## End-to-end trace: one web shell, from upload to internal pivot
+## A full walk-through: one web shell, from upload to internal pivot
 
 Follow one artifact: a webshell upload on a DMZ web host, and its first ninety minutes.
 
